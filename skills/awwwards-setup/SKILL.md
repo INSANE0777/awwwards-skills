@@ -85,6 +85,14 @@ opt-in flag for the experimental Atlas tools and CLI; it does not change
 `AWWWARDS_MCP_MAX_RESPONSE_BYTES` (default 32 MB; oversized results become a truncation JSON),
 `AWWWARDS_MCP_DEBUG_MEMORY=1` (one stderr metrics line per tool call), and
 `AWWWARDS_MCP_ATTACH=1` (allow read-only CDP attach for logged-in pages).
+`AWWWARDS_MCP_DATABASE_URL` (a `postgres://` or `postgresql://` URL) makes
+`search_sites` and `get_index_status` read one shared, read-only Postgres index
+instead of the local cache; publish a completed local index with
+`awwwards-index --publish`, and expect no fallback to SQLite. Postgres drops
+stopwords and ranks differently from FTS5, so a limit-bounded result set can
+differ; see the main README's shared-index section.
+For support, `awwwards-mcp triage` prints a local report for a bug report (see
+the `awwwards-doctor` skill); nothing is uploaded.
 The one-release legacy `AWARDS_MCP_*` spellings are accepted; canonical is `AWWWARDS_MCP_*`.
 
 ## 1. Ask the user (batched, all at once)
