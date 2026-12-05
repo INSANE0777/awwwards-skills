@@ -85,13 +85,22 @@ anchors drift, alongside the daily listing's.
 
 The doctor scripts live in the repo, so for an npm-installed server:
 
-1. Check the version notice: stderr at startup prints when a newer
+1. **Collect a triage report.** Run `awwwards-mcp triage` for a global
+   install, `npx --offline awwwards-mcp triage` for an existing npx cache, or
+   `npm run triage` in a checkout — in the same environment as the failing
+   client. It prints version, Node/OS, profile flags, cache and FTS5 state,
+   index counts/freshness/lock, doctor checks and recent redacted errors;
+   `--json` and `--out report.md` are available. Nothing is uploaded and live
+   probes are skipped. Review it with the user before sharing: it names the
+   database host when a shared index is configured. The playbook is
+   `TRIAGE.md` in the installed package.
+2. Check the version notice: stderr at startup prints when a newer
    `awwwards-mcp` exists. Update with `npm install -g awwwards-mcp@latest`
    (or clear the npx cache) and restart the agent — a surprising share of
    "broken" reports are old parsers fixed in a newer release.
    `AWWWARDS_AUTO_UPDATE=1` in the MCP server env opts into background
    self-update on startup.
-2. **Back up, then reset only the database.** Stop the agent/MCP server first
+3. **Back up, then reset only the database.** Stop the agent/MCP server first
    so the DB is not mid-write. Resolve the cache root with
    `CACHE="${AWWWARDS_CACHE_DIR:-$HOME/.awwwards-mcp}"` (the server reads the
    same variable). Copy it aside first, then move only the SQLite files; the
@@ -111,8 +120,9 @@ The doctor scripts live in the repo, so for an npm-installed server:
    `scene-captures/`. The targeted reset loses only the search index and watch
    rows — the index rebuilds, watches must be re-added — while preferences,
    learned findings and captures are kept. Never `rm -rf` the cache root.
-3. If it still fails, it's upstream (block or drift): open an issue at the
-   awwwards-mcp repo attaching the raw HTML of the failing URL.
+4. If it still fails, it's upstream (block or drift): open an issue at the
+   awwwards-mcp repo attaching the reviewed triage report and the raw HTML of
+   the failing URL.
 
 ## 4. Recovering the in-flight task (the reason you noticed)
 

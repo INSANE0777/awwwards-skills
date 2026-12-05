@@ -9,7 +9,7 @@ These skills are workflow instructions, not a standalone tool. They teach an
 agent the order to call the MCP tools in, what evidence to collect, what to
 ignore, and how to verify a build against a real reference.
 
-Tested with `awwwards-mcp` **1.22.0**. The
+Tested with `awwwards-mcp` **1.23.0**. The
 [compatibility notes](#compatibility) below name the first version each skill
 needs; the `scene3d` stability notes in `recreate`, `awwwards-motion-study` and
 `awwwards-section-loop` target **1.20.0+** (on 1.19.x the gate is experimental).
@@ -22,11 +22,13 @@ servers. The 1.21 notes cover `scrollMode`/`virtualRoot`/`note` on
 `analyze_page_structure`, document-attribute preservation in converted builds,
 and Atlas sections proven nonvisual. The 1.22 notes add
 `shortlist_references` (full/core only, not v2) and the opt-in
-`capture_scene_3d` `emit:"dossier"` 3D rebuild dossier.
+`capture_scene_3d` `emit:"dossier"` 3D rebuild dossier. The 1.23 notes add the
+local `awwwards-mcp triage` report (used by `awwwards-doctor`) and the opt-in
+shared Postgres index (`AWWWARDS_MCP_DATABASE_URL`); no MCP tool names change.
 
-The next skills release tag is **`skills-v2026.11.23`**, pairing these notes
-with `awwwards-mcp` 1.22.0; `skills-v2026.11.19` is the previous tag and still
-carries the 1.21-era wording.
+The next skills release tag is **`skills-v2026.12.05`**, pairing these notes
+with `awwwards-mcp` 1.23.0; `skills-v2026.11.23` is the previous tag and still
+carries the 1.22-era wording.
 
 The `skills` CLI version tested is **1.7.6**.
 
