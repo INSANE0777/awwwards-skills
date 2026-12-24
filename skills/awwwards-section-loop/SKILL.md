@@ -41,11 +41,12 @@ them in, and the judgment calls the tool outputs don't make for you.
 ```
 PLAN          analyze_page_structure(reference)   → band map = section plan
 FOR EACH      capture_component(section selector) → section pack (recipe)
+              probe_page / dump_computed          → measured values (full profile only)
               build that section                  → in your output, fully
               gate that section                   → geometry + screenshots + checks
               iterate until every check passes    → then LOCK it
 NEXT SECTION  (do not touch locked sections again)
-FINALLY       whole-page verify_build             → aggregate + coherence pass
+FINALLY       verify_build (+fidelity/motionFidelity) → aggregate + coherence pass
 ```
 
 ### Step 0 — Plan from the band map
@@ -117,6 +118,16 @@ hovers/writes transient markers) and advertise `readOnlyHint:false`;
 metadata (read-only; workers/OffscreenCanvas/iframes/WebGPU uncovered; hooks
 are tamperable). All three need Playwright/Chromium and accept `publicOnly`.
 
+Run the probe pass before Step 2 when the pack's aggregated styles are not
+enough:
+1. `dump_computed` the section root and one representative child per repeated
+   card/heading for exact computed styles and geometry.
+2. `probe_page` with that section's animated/sticky selectors and its
+   `scroll`/`hover` options for state changes; `overlays:"keep"` gives a
+   read-only read (`probe_page` still scrolls/hovers/writes transient markers).
+3. `capture_webgl_program` for a canvas/WebGL section; pair it with
+   `capture_scene_3d` when the scene itself is the section.
+
 ### Step 2 — Build one section, completely
 
 Build the section against its pack: layout from the pack's geometry,
@@ -157,6 +168,10 @@ Gate section N with evidence that is local to section N:
 - **Explicit checks:** write the pass conditions for this section before
   building it (height tolerance, columns, visible children, motion beats),
   then mark each pass/fail. "Looks close" is not a gate.
+- **Interaction gate:** when the section owns a menu, accordion, modal,
+  hover-revealed panel or tab, run `verify_flow { buildUrl, referenceUrl, steps }`
+  with those scroll/click/wait/hover/focus/type steps before locking; treat
+  `unknown` as unverified, not as a pass.
 
 Only when every local check passes is section N locked. Use `verify_build` as
 **aggregate evidence** after a few sections and at the end: its `bands.score`
@@ -173,7 +188,9 @@ performs real Playwright hover/focus/click input on both pages and
 (shared DNS guard/loopback proxy apply only when `scene3d` is also requested),
 so use only on URLs you are authorized to inspect; `compact:true` summarizes
 `motionFidelity` to `{status, trajectoryRms, missing, extra}`. Neither gate
-changes the legacy verdict. If perf shows dropped frames, animation weight is
+changes the legacy verdict; run both on the finished page, fix their named
+`deltas`, and report any remaining gap — `inconclusive` is unverified. If perf
+shows dropped frames, animation weight is
 the usual cause —
 transitioning `filter: blur`, infinite loops, or animating layout properties.
 Fix the prop, not the score. A good aggregate score never proves section N

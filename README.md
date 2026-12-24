@@ -56,9 +56,9 @@ three rebuild probes, `fidelity`/`motionFidelity`, `observedMotion`/
 `motion`/`authored` and `get_motion_dna` cache fields — require **1.25.0**;
 older servers omit them.
 
-The documented skills pairing is **`skills-v2026.12.05`**, which carries these
-notes for `awwwards-mcp` 1.25.0; `skills-v2026.11.23` is the previous tag and
-still carries the 1.22-era wording.
+The documented skills pairing is **`skills-v2026.12.24`**, which carries these
+notes for `awwwards-mcp` 1.25.0; `skills-v2026.12.05` is the previous tag and
+still carries the 1.23-era wording.
 
 The `skills` CLI version tested is **1.7.6**.
 
@@ -131,7 +131,7 @@ Pin both the CLI and a release tag for a reproducible install (use the newest
 `skills-v*` tag):
 
 ```bash
-npx skills@1.7.6 add INSANE0777/awwwards-skills@skills-v2026.12.05
+npx skills@1.7.6 add INSANE0777/awwwards-skills@skills-v2026.12.24
 ```
 
 Or follow the default branch:
