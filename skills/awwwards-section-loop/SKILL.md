@@ -36,6 +36,8 @@ them in, and the judgment calls the tool outputs don't make for you.
 > `capture_webgl_program`) are full-profile v1-only with no v2 branch. Full
 > mapping: [v2-routing.md](v2-routing.md).
 
+Page-level initial load (preloader/entrance) is **not** a band section: capture it once before the loop (see `recreate` Phase 1: `record_site_motion` / `capture_page {kind:"recording"}` plus an early visible frame when `waitForOverlay:false`), and build it as a page-level layer before the section loop. Do not skip it because screenshots wait out preloaders by default.
+
 ## The loop
 
 ```
