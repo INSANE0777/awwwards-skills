@@ -30,6 +30,8 @@ choice is re-asked.
 > `inspect_page {request:{kind:"tokens", url}}`,
 > `audit_page {request:{kind:"images", url}}` and
 > `audit_page {request:{kind:"bundle", url}}`.
+> The full-profile rebuild probes (`probe_page`, `dump_computed`,
+> `capture_webgl_program`) are v1-only with no v2 branch.
 > With `AWWWARDS_MCP_ATLAS=1`, the full profile adds `search_atlas`,
 > `get_atlas`, `capture_atlas` and `export_evidence_pack`, and v2 adds
 > `export_evidence_pack` plus Atlas branches. See the `awwwards-atlas` skill.
@@ -72,12 +74,13 @@ collected now and persisted so the restarted session lands running.
 Optional env additions: `AWWWARDS_CACHE_DIR` (custom cache location),
 `AWWWARDS_AUTO_UPDATE=1` (background self-update on new releases),
 `AWWWARDS_MCP_PROFILE=core|full|v2` (`core` registers only the 14
-build-loop tools, including `get_annual_categories`; `full` exposes all 42
-(46 with `AWWWARDS_MCP_ATLAS=1`);
+build-loop tools, including `get_annual_categories`; `full` exposes all 45
+(49 with `AWWWARDS_MCP_ATLAS=1`);
 `v2` registers 10 consolidated tools plus 5 retained tools with their existing
 names and flat inputs (create_design_brief, build_project, verify_build,
-verify_flow, analyze_network_capture), 16 with Atlas; only the 36 replaced 1.x
-names disappear; default full;
+verify_flow, analyze_network_capture), 16 with Atlas; the 36 replaced 1.x
+names plus the v1-only tools (`shortlist_references`, `probe_page`,
+`dump_computed`, `capture_webgl_program`) are not registered; default full;
 changing it requires a server restart). `AWWWARDS_MCP_ATLAS=1` is a separate
 opt-in flag for the experimental Atlas tools and CLI; it does not change
 `core`; see the `awwwards-atlas` skill. The old → new v2 mapping lives in
@@ -119,8 +122,9 @@ defaults" is a valid answer:
 3. **Live captures** — Do you want fresh screenshots / structure band maps /
    motion recordings / design-token exports / image audits (`capture_live_site`,
    `analyze_page_structure`, `record_site_motion`, `export_design_tokens`,
-   `analyze_images`)? They need the optional playwright + chromium install
-   (~120 MB):
+   `analyze_images`) and the full-profile rebuild probes (`probe_page`,
+   `dump_computed`, `capture_webgl_program`)? They need the optional
+   playwright + chromium install (~120 MB):
    `npm install -g awwwards-mcp playwright ffmpeg-static && npm exec --global -- playwright install chromium`
    Then switch this agent's `awwwards` registration from `npx -y awwwards-mcp`
    to the installed command (`awwwards-mcp`) in the same scope and restart, so
@@ -128,6 +132,10 @@ defaults" is a valid answer:
    that install now (it is one-time, safe to re-run). If no,
    skip and note that the capture tools will error until installed. Store
    as `"capturesEnabled": true | false`.
+   The full-profile probes are not available in `core` or `v2`, return a
+   Playwright install hint when missing, and `probe_page`/`dump_computed` click
+   safe close/deny overlay controls by default (`overlays: "keep"` skips
+   clicks; `probe_page` still scrolls, hovers and writes transient markers).
    Optional extra for bundle forensics: `npm install -g webcrack`
    enables `analyze_bundle`'s de-obfuscation/unpack mode; without it the
    tool still fetches, saves, and keyword-greps raw chunks.

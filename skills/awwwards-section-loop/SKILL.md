@@ -24,13 +24,17 @@ them in, and the judgment calls the tool outputs don't make for you.
 > `capture_page {request:{kind:"component", url}}`,
 > `inspect_page {request:{kind:"stack", url}}`,
 > `capture_page {request:{kind:"pose", url}}`,
-> `analyze_motion {request:{kind:"scroll", url}}`,
-> `analyze_motion {request:{kind:"hover", url}}`,
+> `analyze_motion {request:{kind:"scroll", url}}` (forwards
+> `observedMotion`/`motionEvidence`; use `compact:false` for handoff),
+> `analyze_motion {request:{kind:"hover", url}}` (forwards `interactions`/
+> `actions`; `analyze_motion` advertises `readOnlyHint:false`),
 > `audit_page {request:{kind:"performance", url, compact:true}}`,
 > `audit_page {request:{kind:"bundle", url}}` and
 > `build_motion {request:{kind:"gsap_stub", scrollCensus}}`; `build_project`
 > and `verify_build` stay flat. Feed `build_motion` a `compact:false` scroll
-> census. Full mapping: [v2-routing.md](v2-routing.md).
+> census. The rebuild probes (`probe_page`, `dump_computed`,
+> `capture_webgl_program`) are full-profile v1-only with no v2 branch. Full
+> mapping: [v2-routing.md](v2-routing.md).
 
 ## The loop
 
@@ -99,13 +103,29 @@ If a selector misses, try the alternatives before shrinking the plan.
 A failed capture with `selector not found` is a selector problem, not
 a missing section.
 
+For measured computed evidence inside a section, the full-profile v1-only
+probes supplement the pack: `dump_computed` dumps one selector's bounded subtree
+(default 200 nodes, depth 2, up to 32 computed props, optional clipped
+`includeHtml`), and `probe_page` samples up to 20 selectors' computed props/
+rects across scroll and hover states (with optional sticky-offset tracking,
+response metadata and DOM media inventory). They return redacted measured
+evidence at read time,
+not authored CSS; caps truncate. Both dismiss overlays with safe close/deny
+clicks by default (`overlays:"keep"` skips clicks; `probe_page` still scrolls/
+hovers/writes transient markers) and advertise `readOnlyHint:false`;
+`capture_webgl_program` records bounded main-thread WebGL1/2 shader/program
+metadata (read-only; workers/OffscreenCanvas/iframes/WebGPU uncovered; hooks
+are tamperable). All three need Playwright/Chromium and accept `publicOnly`.
+
 ### Step 2 — Build one section, completely
 
 Build the section against its pack: layout from the pack's geometry,
 tokens (fonts/colors/spacing) from its captured computed styles, motion
-from the census (`analyze_scroll_map` + `analyze_hover_census` scoped to
-the section, per awwwards-motion-study). Content is yours — structure,
-motion, and tokens are what you're matching.
+from the census (`analyze_scroll_map` with `observedMotion`/`motionEvidence`
+when you need measured tracks/evidence, plus `analyze_hover_census` scoped to
+the section — `interactions:true` for micro-states — per awwwards-motion-study;
+real input only on URLs you are authorized to inspect). Content is yours —
+structure, motion, and tokens are what you're matching.
 
 **Finish it.** A half-built section pollutes the next verify. No
 placeholder blocks left "for later" inside a section you're about to
@@ -143,7 +163,18 @@ Only when every local check passes is section N locked. Use `verify_build` as
 shows whole-page similarity, `matched` / `refOnly` / `buildOnly` name which
 band labels matched or are missing, and its motion score, `perf:` line
 (`fps=… dropped=… longTasks=…`) and `anti-patterns:` count are page-level
-evidence. If perf shows dropped frames, animation weight is the usual cause —
+evidence. Two optional evidence blocks also stay aggregate, never per-section:
+`fidelity:true` (visible block matching, text/position/overlap/size/color/style
+metrics, viewport-top pixel diff; viewport-top only) and `motionFidelity:true`
+(aligned trigger/trajectory/timing/pin/snap/interaction/filmstrip deltas;
+120 s default / 600 s max; `inconclusive` on failure). `motionFidelity:true`
+performs real Playwright hover/focus/click input on both pages and
+`verify_build` advertises `readOnlyHint:false`; it has no `publicOnly` option
+(shared DNS guard/loopback proxy apply only when `scene3d` is also requested),
+so use only on URLs you are authorized to inspect; `compact:true` summarizes
+`motionFidelity` to `{status, trajectoryRms, missing, extra}`. Neither gate
+changes the legacy verdict. If perf shows dropped frames, animation weight is
+the usual cause —
 transitioning `filter: blur`, infinite loops, or animating layout properties.
 Fix the prop, not the score. A good aggregate score never proves section N
 locally; a local pass never proves the page is coherent.
@@ -182,10 +213,18 @@ aggregate band comparison shows a regression — then use its
 
 The single-file rebuild is a valid handoff. When the user asks for a project (or
 picks a framework), convert: locked sections are exactly what `build_project
---target vite|astro|next` needs — the band split becomes components. If they also
-want authored motion, add `--authored --motion census.json` and author per section
-(see `motion-authoring`), keeping the same lock discipline: author section N,
-re-run its section gate, lock, next. Whole-page desktop + 390 mobile parity last.
+--target vite|astro|next` needs — the band split becomes components. Every
+emitter now writes one source-ordered stylesheet (`src/styles/site.css` for
+Vite/Astro, `app/globals.css` for Next rebuild, `styles/site.css` for Next
+rehost) plus `motion.manifest.json` and skeleton modules; the MCP
+`build_project` tool exposes the same `motion` (census path) and `authored`
+options. If they also want authored motion, add `--authored --motion
+census.json` and author per section (see `motion-authoring`): observed keyframe
+triggers synthesize real GSAP timelines and captured interactions synthesize
+into `motion.initial.css` + `motion.interactions.js`/`.ts`, while census-only
+triggers stay inert placeholders. Keep the same lock discipline: author
+section N, re-run its section gate, lock, next. Whole-page desktop + 390 mobile
+parity last.
 
 ## Failure modes this skill prevents
 
@@ -207,7 +246,12 @@ re-run its section gate, lock, next. Whole-page desktop + 390 mobile parity last
   gate: one whole-page band score (`bands.score` + `matched`/`refOnly`/
   `buildOnly` labels) and a motion score, plus measured perf (fps, dropped
   frames, long tasks) and anti-pattern counts from instrumented live probes.
-  Runs a real browser - expect ~2 min per call. For a shared WebGL canvas,
+  Opt-in `fidelity` adds DOM+visual block metrics and a viewport-top pixel diff;
+  opt-in `motionFidelity` adds aligned motion evidence/deltas (real Playwright
+  hover/focus/click input when enabled, `readOnlyHint:false`, no `publicOnly`
+  option; 120 s default / 600 s max; `inconclusive` on failure; evidence only,
+  never changes the legacy verdict). Runs a real browser - expect ~2 min per
+  call (longer with fidelity gates). For a shared WebGL canvas,
   opt-in `scene3d` replays a
   `capture_scene_3d` pack on the build canvas as a separate gate with its own
   status/verdict; the gate is **stable from `awwwards-mcp` 1.20.0** and
@@ -242,17 +286,41 @@ re-run its section gate, lock, next. Whole-page desktop + 390 mobile parity last
   census to build from. `analyze_scroll_map` rows now carry keyframe
   value-pairs and a site-level `gsapTriggers` list (numeric pixel
   start/end, live progress, tween vars) — build from measured values,
-  not invented ones. Hover samples include animations captured DURING
-  the hover (`activeAnims`), which is how event-driven tweens get seen.
+  not invented ones. Opt-in `observedMotion:true` adds generic computed-style
+  tracks/keyframes for any mechanism and opt-in `motionEvidence:true` adds the
+  measured evidence graph (adaptive scroll sweep + runtime recorder + paired
+  reduced-motion variant, with provenance/confidence/gaps; scroll evidence
+  leaves `pinSpacingPx` null with an `unmeasured-pin` gap); keep
+  `compact:false` for manifest/rebuild handoff (`compact:true` drops them with
+  `observedNote`/`evidenceNote`). Hover samples include animations captured
+  DURING the hover (`activeAnims`), which is how event-driven tweens get seen;
+  triggers are derived before `:hover` and query all matching elements
+  (`.card:hover .title` hovers `.card`), descendant changes land in `targets`
+  (including hidden-to-visible reveals) and `skippedSheets` counts unreadable
+  stylesheets. Opt-in `interactions:true` + optional `actions` captures
+  micro-interactions with real Playwright input (rest/acting/settled/leaving/
+  reverse states, descendants/`::before`/`::after`, mechanisms, reverse timing,
+  View Transition detection; `interactionGaps`/`interactionTruncated`/
+  `interactionLimitations`); it advertises `readOnlyHint:false` and can mutate
+  state, submit forms or navigate — only on URLs you are authorized to inspect.
+  `compact:true` drops interactions with `interactionNote`.
 - `build_gsap_stub` - turns the captured censuses into a runnable
   GSAP+ScrollTrigger stub (durations, easings, scrub/pin, synthesized
   camera guidance from `capture_pose_3d`, reduced-motion guard) - step 2's
-  motion wiring, generated.
+  motion wiring, generated. Observed tracks with keyframes append real
+  `fromTo` timelines (scrub/enter), supersede overlapping census triggers, and
+  inherit measured pin/scrub flags; inner-scroller captures map to window
+  scroll in the standalone stub. `build_motion_manifest` accepts the optional
+  `evidence` graph (top-level or `scrollCensus.evidence`) and maps it to
+  `manifest.evidence`/`variants` plus trigger evidence fields.
 - `build_project` — build → convert → own the motion: `--target vite|astro|next`
-  gives native structure (section components, shell, split CSS, ordered libs);
-  `--authored --motion census.json` drops site logic and emits
-  `motion.manifest.json` + per-section/page motion hooks to author against (pair
-  with `motion-authoring`); always re-verify after conversion.
+  gives native structure (section components, shell, ONE source-ordered
+  stylesheet, ordered libs); `--authored --motion census.json` drops site logic,
+  wires `motion.manifest.json` + per-section/page skeletons, synthesizes real
+  GSAP timelines for triggers with ≥2 observed keyframes and micro-interaction
+  modules (`motion.initial.css` + `motion.interactions.js`/`.ts`) when the
+  manifest carries captured interactions (pair with `motion-authoring`); the
+  MCP tool exposes `motion`/`authored` too. Always re-verify after conversion.
 - `analyze_bundle` - mechanism recovery (step 2 escape hatch): when a
   section's effect can't be explained from the census evidence, grep the
   section site's script bundle for mechanism keywords; the censuses say

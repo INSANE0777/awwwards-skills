@@ -91,7 +91,14 @@ Run this loop before building anything visual:
    full-page PNG — every section, top to bottom. If `analyze_page_structure`
    reports `scrollRoot` (an inner scroller), the capture returns `mode:"anchors"`
    instead — six ordered viewport PNGs down that container as JSON paths (no
-   inline image); read the six files. Cached Awwwards screenshots
+   inline image); read the six files. For measured evidence beyond pixels, the
+   full-profile v1-only probes (`probe_page` scroll/hover computed styles and
+   optional sticky offsets, `dump_computed` one selector's bounded subtree,
+   `capture_webgl_program` main-thread WebGL1/2 shader/program metadata) and
+   opt-in motion captures (`analyze_scroll_map` `observedMotion`/`motionEvidence`,
+   `analyze_hover_census` `interactions`) supplement the screenshots; their
+   sample caps, redaction and real-input/overlay caveats are in `recreate` and
+   `awwwards-motion-study`. Cached Awwwards screenshots
    are hero-only crops (~880×660) and hide everything below the fold: the
    sections that make a site's structure distinctive (pricing, feature
    layouts, contrast breaks, footer) were never visible in them. For
@@ -228,7 +235,15 @@ table above). Two uses: (1) the user wants a screenshot of a URL that is not
 an Awwwards site, or a fresher view than the cached thumbnails; and (2) —
 the more important one — the user names a live site as the design reference
 for a build: capture it full-page first and derive the structure from that
-image (see step 4 of the loop).
+image (see step 4 of the loop). The full-profile rebuild probes use the same
+Playwright/Chromium install: `probe_page` measures computed styles/rects at
+scroll and hover states, `dump_computed` dumps one selector's bounded subtree,
+and `capture_webgl_program` records bounded main-thread WebGL1/2 shader/program
+metadata (workers, OffscreenCanvas, iframes and WebGPU are not covered; hooks
+are tamperable). `probe_page`/`dump_computed` click safe close/deny overlay
+controls by default (`overlays:"keep"` skips clicks; `probe_page` still scrolls,
+hovers and writes transient markers) and advertise `readOnlyHint:false`; they
+have no `core`/`v2` registration.
 
 **Motion capture.** Static images can't show preloaders, scroll-driven
 animation, or transitions — and most award-winning sites are built around

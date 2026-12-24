@@ -90,7 +90,10 @@ The doctor scripts live in the repo, so for an npm-installed server:
    `npm run triage` in a checkout — in the same environment as the failing
    client. It prints version, Node/OS, profile flags, cache and FTS5 state,
    index counts/freshness/lock, doctor checks and recent redacted errors;
-   `--json` and `--out report.md` are available. Nothing is uploaded and live
+   `--json` and `--out report.md` are available. In an interactive terminal it
+   also offers an arrow-key menu (Print only, or Claude Code / Codex / OpenCode
+   on `PATH`) that starts with the report path and `TRIAGE.md`; `--json`,
+   `--out` and non-interactive runs never prompt. Nothing is uploaded and live
    probes are skipped. Review it with the user before sharing: it names the
    database host when a shared index is configured. The playbook is
    `TRIAGE.md` in the installed package.
@@ -130,21 +133,46 @@ The user's build/research doesn't wait for the repair. Degrade gracefully:
 
 - **Stale cache is your friend**: `search_sites`/`get_site_details` serve
   cached data when live fetches fail — say so in the reply ("7-day-old
-  cached data").
+  cached data"). `get_motion_dna` returns `cached` and `cacheAgeMs`; pass
+  `recapture` or its alias `forceRefresh` to force a fresh capture. Cached
+  motion rows older than 90 days or structurally incomplete/malformed recapture
+  instead of failing the lookup.
 - **BlockedError means stop, not retry**: the client never retries through
   blocks; tell the user and continue with cached/alternate data.
 - **Capture tools down** (playwright missing): fall back to
   `get_site_details` screenshots (CDN-served, no browser needed) until
-  `npm run doctor -- --fix` restores chromium.
+  `npm run doctor -- --fix` restores chromium. `capture_live_site`,
+  `analyze_page_structure`, and the full-profile v1-only probes (`probe_page`,
+  `dump_computed`, `capture_webgl_program`) return a Playwright install hint
+  when the default browser is missing.
 - **Token/image tools down**: `export_design_tokens` reuses the
   `capture_component` pack (same playwright/chromium requirement), and
   `analyze_images` needs the same browser. Without playwright both return the
   raw browser/module error (e.g. `Cannot find package 'playwright'`), not the
-  friendly install hint — `capture_live_site` / `analyze_page_structure` are the
-  tools that return the hint. Cached `get_site_details` screenshots are the
-  fallback. `analyze_images` never downloads assets — zero images means the page
-  has no `<img>` elements (canvas/CSS-background content) or the scan found none,
-  not a broken audit.
+  friendly install hint — `capture_live_site`, `analyze_page_structure`,
+  `probe_page`, `dump_computed` and `capture_webgl_program` are the tools that
+  return the hint. Cached `get_site_details` screenshots are the fallback.
+  `analyze_images` never downloads assets — zero images means the page has no
+  `<img>` elements (canvas/CSS-background content) or the scan found none, not a
+  broken audit.
+- **Unexpected clicks, typing or navigation**: `probe_page` and `dump_computed`
+  dismiss overlays with safe close/deny clicks by default (page handlers may
+  still change state or navigate); pass `overlays:"keep"` to skip all overlay
+  clicks — `probe_page` still scrolls, moves the pointer for hover samples and
+  writes transient markers, while `dump_computed` only reads/styles.
+  `verify_build` with `motionFidelity:true` and `analyze_hover_census` with
+  `interactions:true` perform real Playwright hover/focus/click input and
+  advertise `readOnlyHint:false`; use them only on URLs you are authorized to
+  inspect.
+- **Motion census or hover evidence looks incomplete**:
+  `analyze_hover_census` reports `skippedSheets` when cross-origin stylesheets
+  were unreadable; its trigger selector is the part before `:hover`
+  (`.card:hover .title` hovers `.card`), descendant changes land in `targets`,
+  and `interactions:true` probes real input (see the caveat above;
+  `compact:true` drops interactions with `interactionNote`). On
+  `analyze_scroll_map`, `observedMotion` and `motionEvidence` need
+  `compact:false` for rebuild/manifest handoff; `compact:true` drops them with
+  `observedNote`/`evidenceNote`.
 - **One band, a preloader, or `mode:"anchors"`**: 1.14 detects inner scroll
   roots (`scrollRoot`) and waits out full-screen loaders; 1.15 returns
   `mode:"anchors"` for inner-scroll pages — six ordered viewport shots down the

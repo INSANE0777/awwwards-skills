@@ -9,7 +9,7 @@ These skills are workflow instructions, not a standalone tool. They teach an
 agent the order to call the MCP tools in, what evidence to collect, what to
 ignore, and how to verify a build against a real reference.
 
-Tested with `awwwards-mcp` **1.23.0**. The
+Tested with `awwwards-mcp` **1.25.0**. The
 [compatibility notes](#compatibility) below name the first version each skill
 needs; the `scene3d` stability notes in `recreate`, `awwwards-motion-study` and
 `awwwards-section-loop` target **1.20.0+** (on 1.19.x the gate is experimental).
@@ -25,10 +25,40 @@ and Atlas sections proven nonvisual. The 1.22 notes add
 `capture_scene_3d` `emit:"dossier"` 3D rebuild dossier. The 1.23 notes add the
 local `awwwards-mcp triage` report (used by `awwwards-doctor`) and the opt-in
 shared Postgres index (`AWWWARDS_MCP_DATABASE_URL`); no MCP tool names change.
+The 1.24 notes add the interactive `awwwards-mcp triage` agent menu,
+conditional `<style media>` rebuild fidelity and evidence-tool fixes; no MCP
+tool names or inputs change. The 1.25 notes add three full-profile, v1-only
+rebuild probes (`probe_page`, `dump_computed`, `capture_webgl_program`; surfaces
+become 45 full / 14 core / 15 v2, or 49 / 14 / 16 with Atlas), `verify_build`
+opt-in `fidelity` and `motionFidelity` evidence gates, `build_project`
+`motion`/`authored` options, `analyze_scroll_map` opt-in
+`observedMotion`/`motionEvidence`, `analyze_hover_census` opt-in
+`interactions`/`actions`, `build_motion_manifest` optional evidence input and
+`get_motion_dna` `cached`/`cacheAgeMs`/`forceRefresh`, plus the
+`npm run motion:bench` benchmark gate, motion-cache and hover-census fixes.
+Probe output is bounded and redacted: `probe_page`/`dump_computed` return
+measured computed evidence, not authored CSS provenance, and
+`capture_webgl_program` is read-only main-thread WebGL1/2 only (workers,
+OffscreenCanvas, iframes and WebGPU are not covered; page scripts can tamper
+with hooks). `probe_page` and `dump_computed` dismiss overlays with safe
+close/deny clicks by default (`overlays:"keep"` skips overlay clicks;
+`probe_page` still scrolls, hovers and writes transient markers) and advertise
+`readOnlyHint: false`. `verify_build` advertises `readOnlyHint: false`
+conservatively and its `motionFidelity: true` gate performs real
+hover/focus/click input; `analyze_hover_census` advertises `readOnlyHint: false`
+and its `interactions: true` option performs real pointer/focus input. Both can
+mutate DOM state, fire handlers, submit forms or navigate; use them only on
+URLs you are authorized to inspect. `verify_build` has no `publicOnly` option;
+its shared DNS/private-IP guard and loopback proxy are active only when
+`scene3d` is also requested. The 1.25 capabilities these notes rely on — the
+three rebuild probes, `fidelity`/`motionFidelity`, `observedMotion`/
+`motionEvidence`, hover `interactions`, manifest `evidence`, `build_project`
+`motion`/`authored` and `get_motion_dna` cache fields — require **1.25.0**;
+older servers omit them.
 
-The next skills release tag is **`skills-v2026.12.05`**, pairing these notes
-with `awwwards-mcp` 1.23.0; `skills-v2026.11.23` is the previous tag and still
-carries the 1.22-era wording.
+The documented skills pairing is **`skills-v2026.12.05`**, which carries these
+notes for `awwwards-mcp` 1.25.0; `skills-v2026.11.23` is the previous tag and
+still carries the 1.22-era wording.
 
 The `skills` CLI version tested is **1.7.6**.
 
@@ -101,7 +131,7 @@ Pin both the CLI and a release tag for a reproducible install (use the newest
 `skills-v*` tag):
 
 ```bash
-npx skills@1.7.6 add INSANE0777/awwwards-skills@skills-v2026.11.23
+npx skills@1.7.6 add INSANE0777/awwwards-skills@skills-v2026.12.05
 ```
 
 Or follow the default branch:
@@ -165,21 +195,23 @@ The server reads `AWWWARDS_MCP_PROFILE` once at startup. Set it in the server
 
 | Profile | Tools | Surface |
 |---|---|---|
-| `full` (default) | 42 (46 with Atlas) | Every 1.x tool. Examples in the skills use these names. `AWWWARDS_MCP_ATLAS=1` adds the four experimental Atlas tools. |
+| `full` (default) | 45 (49 with Atlas) | Every 1.x tool. Examples in the skills use these names. `AWWWARDS_MCP_ATLAS=1` adds the four experimental Atlas tools. |
 | `core` | 14 | Build-loop subset, including `get_annual_categories` and `shortlist_references`. Atlas does not change it. |
 | `v2` | 15 (16 with Atlas) | 10 consolidated tools plus 5 retained flat tools. Atlas adds `export_evidence_pack` and branches on existing tools. |
 
 Every skill links to its own copy of `v2-routing.md`, which maps each 1.x call to
 the v2 request object. In a `v2` session, a 1.x tool name is a routing error, not
-a broken install. `shortlist_references` and the 3D dossier are full/core only;
-v2 stays at 15 tools (16 with Atlas).
+a broken install. `shortlist_references` is full/core only and the 3D dossier is
+full-profile only; `probe_page`, `dump_computed` and `capture_webgl_program` are
+full-profile v1-only (not core, no v2 branch). v2 stays at 15 tools (16 with
+Atlas).
 
 ## Optional browser dependencies
 
 Search, details, categories, and awards work without a browser. Live captures,
-structure analysis, token export, image audits, motion recording, and the
-instrumented build verification need Playwright and Chromium; motion recordings
-also need ffmpeg:
+structure analysis, the full-profile rebuild probes, token export, image audits,
+motion evidence, motion recording, and the instrumented build verification need
+Playwright and Chromium; motion recordings also need ffmpeg:
 
 ```bash
 npm install -g awwwards-mcp playwright ffmpeg-static
@@ -263,7 +295,7 @@ node --test scripts/skill-memory.test.mjs
 
 `AWWWARDS_SKIP_NETWORK=1 node scripts/validate-skills.mjs` skips the network
 check. Otherwise the validator compares every local `v2-routing.md` with the
-raw fixture from `awwwards-mcp` tag `v1.22.0`; if the network is unavailable it
+raw fixture from `awwwards-mcp` tag `v1.25.0`; if the network is unavailable it
 prints a skip instead of failing.
 
 ## Scope and fair use

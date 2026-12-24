@@ -20,15 +20,21 @@ posters — every shipped animation must trace to frames you actually studied.**
 > (default `full`). On `AWWWARDS_MCP_PROFILE=v2`, use
 > `capture_page {request:{kind:"recording", url}}`,
 > `inspect_page {request:{kind:"stack", url}}`,
-> `analyze_motion {request:{kind:"scroll", url}}`,
-> `analyze_motion {request:{kind:"hover", url}}`,
-> `analyze_motion {request:{kind:"dna", url}}`,
+> `analyze_motion {request:{kind:"scroll", url}}` (forwards `observedMotion`/
+> `motionEvidence`; add `compact:false` for handoff),
+> `analyze_motion {request:{kind:"hover", url}}` (forwards `interactions`/
+> `actions`; `analyze_motion` advertises `readOnlyHint:false`),
+> `analyze_motion {request:{kind:"dna", url, recapture?}}`,
 > `capture_page {request:{kind:"pose", url}}`,
 > `audit_page {request:{kind:"bundle", url}}`,
-> `build_motion {request:{kind:"pose_stub", poseGrid}}` and
-> `build_motion {request:{kind:"gsap_stub", scrollCensus}}`; `build_project`
-> and `verify_build` stay flat. Feed `build_motion` a `compact:false` scroll
-> census. Full mapping: [v2-routing.md](v2-routing.md).
+> `build_motion {request:{kind:"pose_stub", poseGrid}}`,
+> `build_motion {request:{kind:"gsap_stub", scrollCensus}}` and
+> `build_motion {request:{kind:"manifest", bands, scrollCensus, evidence?}}`;
+> `build_project` and `verify_build` stay flat. Feed `build_motion` a
+> `compact:false` scroll census and pass the measured evidence graph at
+> top-level `evidence` or `scrollCensus.evidence`. Add
+> `probe_page`/`dump_computed`/`capture_webgl_program` as full-profile v1-only
+> (no v2 branch). Full mapping: [v2-routing.md](v2-routing.md).
 
 ## 1. What to capture
 
@@ -228,25 +234,85 @@ at. Run them BEFORE recording - then record only what they can't express:
   browser. Knowing "this is Webflow + Tailwind" up front tells you which
   parts of the rebuild are conventions you can copy-minded vs. runtime magic
   to re-instrument.
-- `verify_build` (instrumented) - beyond band/motion scoring it now runs a
+- `verify_build` (instrumented) - beyond band/motion scoring it runs a
   real-browser perf probe on the BUILD (fps, dropped frames, long tasks,
   layout thrash) plus an anti-pattern scan (transitioning blur, infinite
   loops, animated layout properties, transition:all) and names the worst
   offender in the evidence. Use it as the "is my build heavy" instrument
   before polishing, not only at the end. Pass `compact: true` for verdict-only
-  checks (verdict, overall, band and motion scores).
+  checks (verdict, overall, band and motion scores). Two opt-in evidence gates
+  leave the legacy verdict untouched: `fidelity:true` adds DOM+visual block
+  metrics and a viewport-top pixel diff (viewport-top only), and
+  `motionFidelity:true` adds an aligned motion comparison (matched trigger
+  ranges, trajectory, timing/easing, pin/snap, interactions, filmstrip and
+  visual/text/scene deltas; 120 s default, 600 s max; failures and deadlines
+  return `inconclusive`). `motionFidelity:true` performs real Playwright
+  hover/focus/click input on both pages and `verify_build` advertises
+  `readOnlyHint:false`; there is no `publicOnly` option (the shared DNS/
+  private-IP guard and loopback proxy are active only when `scene3d` is also
+  requested), so use it only on URLs you are authorized to inspect.
+  `compact:true` keeps legacy keys and summarizes `motionFidelity` to
+  `{status, trajectoryRms, missing, extra}`.
 - `analyze_scroll_map` - per-element scroll census: which elements animate,
   their triggers (scroll/pin/scrub), durations, easings — now with real
   VALUES: per-anim keyframe matrices (from→to like `translateY(56px) → 0`)
   and a `gsapTriggers` array per site (compiled pixel `startPx`/`endPx`,
   live `progress`, tween vars such as `stagger: 0.09`). This is the motion
-  inventory video would take 10 minutes of scrubbing to approximate.
+  inventory video would take 10 minutes of scrubbing to approximate. Opt-in
+  `observedMotion:true` adds a generic bounded scroll sweep sampling computed
+  styles for any mechanism (GSAP, WAAPI, CSS scroll/view timelines,
+  IntersectionObserver/custom JS, Motion One, Lenis, inner scrollers) as
+  `observed {scrollMode, scrollRoot?, tracks[{selector, props, startPx, endPx,
+  scrub, keyframes}], groups, truncated, limitations}`; scrub vs enter is
+  classification (slow enter transitions can read as scrub) and caps truncate
+  rather than guess. Opt-in `motionEvidence:true` adds the measured `evidence`
+  graph v1 from an adaptive scroll sweep + runtime WAAPI/GSAP/CDP recorder + a
+  paired reduced-motion variant: scenes, triggers, tracks with bounded
+  channels/keyframes, timelines, interactions, text animations, visual tracks,
+  `variants`, `truncated`, `gaps` and `limitations` with provenance, confidence
+  and explicit gaps (scroll evidence leaves `pinSpacingPx` null with an
+  `unmeasured-pin` gap). `compact:true` drops `observed`/`evidence` with
+  `observedNote`/`evidenceNote` — use `compact:false` for manifest/rebuild
+  handoff.
 - `analyze_hover_census` - hover rules + computed-style diffs with transition
   timing, no recording needed. Each sample also records animations DURING
   hover (`activeAnims` + in-flight transform trail), catching event-driven
-  tweens that don't exist at rest.
+  tweens that don't exist at rest. Trigger selectors are derived before
+  `:hover` and query all matching DOM elements (`.card:hover .title` hovers
+  `.card`, not only interactive controls); descendant changes land in
+  `targets` (including hidden-to-visible reveals) and union into
+  `changedProps`; `skippedSheets` counts unreadable stylesheets. Opt-in
+  `interactions:true` plus optional `actions` (`hover`, `focus-visible`,
+  `active`, `press`, `click`, `toggle`, `pointer-path`) captures
+  micro-interactions with real Playwright input: rest/acting/settled/leaving/
+  reverse states, descendant and `::before`/`::after` targets, CSS/WAAPI/GSAP/
+  js-raf mechanisms, reverse timing and View Transition detection, with
+  `interactionGaps`/`interactionTruncated`/`interactionLimitations` (`active`
+  wins over `press` when both are requested). Real input
+  can mutate DOM state, fire handlers, submit forms or navigate, so
+  `analyze_hover_census` advertises `readOnlyHint:false`; use it only on URLs
+  you are authorized to inspect. `compact:true` drops interactions with
+  `interactionNote`.
 - `get_motion_dna` - the site's motion vocabulary in one call: libraries,
   easing tokens, duration quartiles. Feeds a rebuild's type scale directly.
+  Every response carries `cached` and `cacheAgeMs` (0 for a fresh capture);
+  cached rows older than 90 days or structurally incomplete/malformed
+  recapture instead of failing, and `recapture` or its alias `forceRefresh`
+  bypasses the cache.
+- `probe_page` / `dump_computed` / `capture_webgl_program` - full-profile,
+  v1-only bounded evidence when the census or video leaves values unclear.
+  `probe_page` samples selectors' computed props/rects across scroll and hover
+  states (with optional sticky-offset tracking, response metadata and DOM media
+  inventory; no response bodies or arbitrary JS), `dump_computed` walks a
+  selector's bounded subtree (optional clipped `includeHtml`), and
+  `capture_webgl_program` records hash-deduped main-thread WebGL1/2 shader
+  sources, program links and snapshot uniforms. Bounded, redacted measured
+  evidence (computed at read time for the probes), not authored CSS provenance;
+  caps truncate and all three accept `publicOnly`. `probe_page`/`dump_computed`
+  dismiss overlays with safe close/deny clicks by default (`overlays:"keep"`
+  skips clicks; `probe_page` still scrolls/hovers/writes transient markers) and
+  advertise `readOnlyHint:false`; `capture_webgl_program` is read-only but
+  misses workers/OffscreenCanvas/iframes/WebGPU and is tamperable. No v2 branch.
 - `capture_pose_3d` - WebGL/canvas heroes, which screen recording captures
   worst (flat pixels of a 3D scene). Pose grids + `build_pose_stub` give the
   frames plus a synthesized camera path (guidance, not recovered camera data);
@@ -274,13 +340,24 @@ at. Run them BEFORE recording - then record only what they can't express:
   When the census says WHAT animates but not HOW (e.g. an on-hover
   letter-swap driven by imperative tweens), this reads the mechanism from
   the site's own bundle.
-- `build_project --motion <census.json>` - the study's hand-off artifact:
-  `motion.manifest.json` (measured per-section triggers, `pageTriggers` for
-  unattributed rows, initial-hidden hints) + inert per-section/page motion
-  hooks. Under `--authored` the site's own scripts are dropped and the hooks
-  become the only motion source — author them from the manifest (see
-  `motion-authoring`). "Measured" means generator-emitted; never hand-write
-  rows and keep the flag.
+- `build_motion_manifest` / `build_project --motion <census.json>` - the
+  study's hand-off artifacts: `build_motion_manifest` accepts an optional
+  measured `evidence` graph (top-level `evidence` or `scrollCensus.evidence`)
+  and maps it to `manifest.evidence`/`manifest.variants` plus trigger
+  `channels`, keyframes, `snap`, `easeEvidence`, `provenance`, `confidence` and
+  `gaps` (legacy output without evidence is unchanged). `build_project --motion
+  <census.json>` emits `motion.manifest.json` (measured per-section triggers,
+  `pageTriggers` for unattributed rows, initial-hidden hints, observed tracks/
+  evidence when present) plus skeleton modules; the MCP `build_project` tool
+  exposes the same `motion` and `authored` options. Under `--authored` the
+  site's own scripts are dropped and the skeletons become the only motion
+  source: triggers with ≥2 observed keyframes synthesize real GSAP timelines
+  (scrub/enter; inner-scroller roots use a guarded runtime `querySelector`
+  lookup with window fallback), and captured interactions synthesize into
+  `motion.initial.css` (one deduped reduced-motion block) plus
+  `motion.interactions.js`/`.ts`; census-only triggers stay inert TODO
+  placeholders to author from the manifest (see `motion-authoring`).
+  "Measured" means generator-emitted; never hand-write rows and keep the flag.
 
 Video keeps what data cannot express: feel, choreography, sequencing, where
 the eye goes. The study order is: censuses first, recording second, then
@@ -302,12 +379,25 @@ reconstruct the scene. The Three.js and Spector capture adapters remain
 experimental. It preflights both URLs before the legacy
 scans (private/loopback is refused with zero requests), refuses duplicate or
 pre-marked canvas decoys through a per-run marker, and budgets the run from the
-replayed checkpoint waits + 10 s headroom (floor 15 s, cap 45 s) -
-and turn the motion inventory into starting code with `build_gsap_stub`
-(feed it the scroll census + optional pose grid; it emits a runnable
-GSAP+ScrollTrigger stub with the captured durations, easings, scrub/pin, a
-synthesized camera module for canvas heroes, and a reduced-motion guard you
-must keep).
+replayed checkpoint waits + 10 s headroom (floor 15 s, cap 45 s).
+Compare motion with `verify_build { motionFidelity:true }` (pair it with an
+`analyze_scroll_map` `motionEvidence:true` capture and an
+`analyze_hover_census` `interactions:true` capture when you want those evidence
+graphs too): it compares matched trigger ranges, trajectory, timing/easing,
+pin/snap, interactions and filmstrip/visual/text/scene evidence and ranks
+redacted deltas without changing legacy verdicts — real input runs on both
+pages, so only on URLs you are authorized to inspect; 120 s default, 600 s max,
+and `inconclusive` means unverified. `fidelity:true` adds DOM/visual block and
+viewport-top pixel evidence (viewport top only). The MCP repo validates this
+pipeline with `npm run motion:bench` (18 deterministic local Chromium fixtures;
+checkout only) — its gaps are measurement limits, not a pass.
+Turn the motion inventory into starting code with `build_gsap_stub` (feed it
+the scroll census including `observedMotion` tracks + optional pose grid; it
+emits a runnable GSAP+ScrollTrigger stub with the captured durations, easings,
+scrub/pin, a synthesized camera module for canvas heroes, and a reduced-motion
+guard you must keep; observed keyframe tracks append real fromTo timelines and
+supersede overlapping census triggers, while inner-scroller captures map to
+window scroll in the standalone stub).
 
 <!-- skill-memory:start -->
 <!-- skill-memory:end -->
