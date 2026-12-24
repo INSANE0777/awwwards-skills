@@ -94,7 +94,7 @@ Three animation classes must all be on camera:
 
 **Capture these** — they are design:
 
-- Preloader/entrance sequences and hero reveals
+- Preloader/entrance sequences and hero reveals. For rebuilds (`recreate`, `awwwards-section-loop`) the preloader/entrance dwell is **mandatory evidence**: capture it before building, then hand its filmstrip frames + loader DOM/CSS (fixed overlay, assets, clip-path/opacity/transform, trigger class, timing) to the build. Screenshots that wait out preloaders and scroll-only censuses never see it.
 - Scroll-triggered reveals, parallax, horizontal pins, scrubbed timelines
 - Hover states (cards, nav, buttons, image rollovers) and click effects
 - Page transitions if the site has them, sticky/nav behaviors on scroll
