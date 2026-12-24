@@ -36,10 +36,34 @@ Use `anims[]` to verify coverage — never to derive timelines.
 When captured with `observedMotion:true` and/or `motionEvidence:true`, read
 `observed` tracks/keyframes and the `evidence` graph (channels, timing/easing,
 pin/snap, interactions, variants, `provenance`, `confidence`, `gaps`) as the
-measured starting point — gaps and `null` fields are explicit missing evidence,
+measured starting point - gaps and `null` fields are explicit missing evidence,
 not a license to invent values. `analyze_hover_census` with
 `interactions:true` supplies measured micro-interaction states (it performs real
 input; use it only on URLs you are authorized to inspect).
+
+## 0a. v1.25 authoring flow (data first, then gaps)
+
+1. Capture with the instrument-first sequence: `analyze_scroll_map {
+   compact:false, observedMotion:true, motionEvidence:true }` and
+   `analyze_hover_census { interactions:true, actions:[...] }` (authorized URLs
+   only); add `probe_page`/`dump_computed`/`capture_webgl_program` for exact
+   computed values or shader evidence.
+2. Emit `build_project --motion <census.json> --authored` (or the MCP
+   `build_project` tool with `motion` + `authored`), passing the measured
+   `evidence` graph to `build_motion_manifest` when present.
+3. Treat the generated output as the baseline: observed keyframe triggers
+   already synthesize GSAP timelines; captured `manifest.evidence.interactions`
+   already emit `motion.initial.css` and `motion.interactions.js`/`.ts`;
+   inner-scroller roots use a guarded runtime `querySelector` with window
+   fallback; Next rebuilds remap structural selectors and roots into `<main>`.
+4. Author only what remains: census-only triggers (`start:null`, or fewer than
+   2 observed keyframes), page-level `pageTriggers`, evidence gaps, and any
+   authored refinements. Never duplicate a generated timeline; keep scaffolded
+   rows `measured:false` and record authored code separately.
+5. Verify with `verify_build { fidelity:true, motionFidelity:true }` (real
+   input on authorized URLs; `inconclusive` is unverified). Keep the synthesized
+   reduced-motion block and timeline guards, and re-run after each authored
+   section.
 
 ## 1. Decide the topology before writing code
 
@@ -122,7 +146,9 @@ Page-level first (loader → journey → cursor → audio → ruler), then secti
 that own independent triggers. Keep the same lock discipline as the section
 loop: author a section, re-run its section gate (captured geometry +
 screenshots + explicit checks), lock it, next. `verify_build` is aggregate
-whole-page evidence, not a per-section score.
+whole-page evidence, not a per-section score; use `verify_flow` for a section's
+interactive states and `verify_build { fidelity:true, motionFidelity:true }`
+at the end (fix named deltas and re-run; never count `inconclusive` as a pass).
 
 ## 6. Verification gate (all must pass)
 

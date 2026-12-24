@@ -36,6 +36,51 @@ posters — every shipped animation must trace to frames you actually studied.**
 > `probe_page`/`dump_computed`/`capture_webgl_program` as full-profile v1-only
 > (no v2 branch). Full mapping: [v2-routing.md](v2-routing.md).
 
+## 0. v1.25 instrument-first sequence (run this order)
+
+1. **Plan** — `analyze_stack` and `analyze_page_structure`; record the
+   detected `scrollMode`/`scrollRoot` and the section bands. For v2 use
+   `inspect_page {request:{kind:"stack", url}}` and
+   `inspect_page {request:{kind:"structure", url}}`.
+2. **Measured scroll pass** — `analyze_scroll_map { url, compact:false,
+   observedMotion:true, motionEvidence:true }` (add `scrubProbe:true` for
+   scrubbed narratives). Read `observed.tracks` for keyframes and `evidence`
+   for channels/timing/easing/pin/snap, `variants`, `provenance`, `confidence`
+   and `gaps`; gaps and `null` fields are missing evidence, not values to
+   invent. Do not use `compact:true` for anything that feeds a manifest or
+   rebuild.
+3. **Micro-interactions** — `analyze_hover_census { url, interactions:true,
+   actions:["hover","focus-visible","active","click","toggle"] }` (drop any
+   action you do not need; `active` wins over `press`). Use only on URLs you
+   are authorized to inspect: this performs real input. Read `targets`,
+   `changedProps`, `interactions`, `interactionGaps` and
+   `interactionLimitations`.
+4. **Cache-aware DNA** — `get_motion_dna { url }`; read `cached` and
+   `cacheAgeMs`, and pass `forceRefresh:true` (or `recapture:true`) when the
+   cached row is stale for the task.
+5. **Probe unclear values** — full-profile v1-only: `probe_page` on selectors
+   from the bands/census (scroll samples, `sticky:true`, `hover`),
+   `dump_computed` on key section roots, and `capture_webgl_program` for WebGL1/2
+   shader/program evidence. `probe_page`/`dump_computed` dismiss overlays by
+   default; use `overlays:"keep"` for a no-click read and remember `probe_page`
+   still scrolls, hovers and writes transient markers.
+6. **Record only what the instruments cannot express** — run
+   `record_site_motion` (or the direct-playwright path) and review it
+   frame-by-frame; combine its timing/easing observations with the measured
+   graph.
+7. **Handoff** — `build_motion_manifest({ bands, scrollCensus, evidence })` or
+   `build_project --motion <census.json> --authored` (MCP `motion`/`authored`).
+   Observed keyframe tracks synthesize real GSAP timelines; captured
+   `evidence.interactions` synthesize into `motion.initial.css` and
+   `motion.interactions.js`/`.ts`; census-only triggers remain inert TODO
+   placeholders for `motion-authoring`. In v2 use
+   `build_motion {request:{kind:"manifest", bands, scrollCensus, evidence}}`.
+8. **Verify** — `verify_build { buildUrl, referenceUrl, fidelity:true,
+   motionFidelity:true }` (v2: flat `verify_build`). Fix the named
+   `fidelity.deltas` / `motionFidelity.deltas` and re-run; `motionFidelity:true`
+   performs real input on both pages (authorized URLs only), 120 s default /
+   600 s max, and `inconclusive` means unverified.
+
 ## 1. What to capture
 
 Record a **motion-through pass**: load, dwell, slow scroll, hover tour.

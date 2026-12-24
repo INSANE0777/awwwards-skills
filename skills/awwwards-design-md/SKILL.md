@@ -49,6 +49,15 @@ Use full-profile tools. For the v2 surface, use the equivalents in
    structure. Call `capture_component` with `publicOnly:true`,
    `maxNodes:150`, `maxDepth:12`, and `compact:false`. Do not guess selectors
    that the structure capture did not show.
+4b. **Optional computed probes (full-profile v1-only, 1.25.0+)** — when a
+   component's observed computed values or state still need confirmation, save
+   a `dump_computed` response (`publicOnly:true`, `overlays:"keep"` for a
+   read-only read) for that component root as an artifact and cite it; use
+   `probe_page` (`publicOnly:true`, `overlays:"keep"`, same viewport) only for
+   an observed scroll/hover state on an authorized URL. Both advertise
+   `readOnlyHint:false` and by default click safe close/deny overlay controls;
+   caps truncate. Add these captures to `captures[]`/Sources like any other
+   artifact, and never use them to claim unobserved states.
 5. **Write** — fill `DESIGN.md` using the template below and
    `design-evidence.json` using the evidence contract.
 6. **Validate** — run the bundled validator. Optionally run Google's linter.
